@@ -1,4 +1,4 @@
--- Baza sklepu internetowego do cwiczen z SQL (PostgreSQL 18).
+-- Baza sklepu internetowego Mydlo i Powidlo sp. z o.o. (firma fikcyjna) do cwiczen z SQL (PostgreSQL 18).
 -- Skrypt usuwa tabele i tworzy je od nowa, wiec przywraca stan poczatkowy.
 
 DROP TABLE IF EXISTS order_items, orders, customers, products, categories;
