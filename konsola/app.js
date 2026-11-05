@@ -1,7 +1,10 @@
-import { PGlite } from "./pglite/index.js";
+import { PGlite, types } from "./pglite/index.js";
 import { drawSchema } from "./schemat.js";
+import { highlightSql } from "./podswietlanie.js";
+import { attachHints } from "./podpowiedzi.js";
 
 const sqlBox = document.getElementById("sql");
+const highlight = document.getElementById("highlight");
 const results = document.getElementById("results");
 const statusLine = document.getElementById("status");
 const runButton = document.getElementById("run");
@@ -9,7 +12,11 @@ const resetButton = document.getElementById("reset");
 const diagramButton = document.getElementById("diagram");
 
 // baza jest zapisywana w przegladarce (IndexedDB), wiec zmiany zostaja po odswiezeniu strony
-const db = new PGlite("idb://sklep-sql");
+// daty i czas pokazujemy w zapisie PostgreSQL, bez zamiany na obiekt Date (ten gubil godzine i strefe)
+const asText = (v) => v;
+const db = new PGlite("idb://sklep-sql", {
+  parsers: { [types.DATE]: asText, [types.TIMESTAMP]: asText, [types.TIMESTAMPTZ]: asText },
+});
 
 async function loadInitialData() {
   const script = await fetch("../cwiczenia/baza/sklep.sql").then((r) => r.text());
@@ -17,18 +24,25 @@ async function loadInitialData() {
 }
 
 async function start() {
+  // strefa czasowa przegladarki, tak jak w serwerze zainstalowanym na komputerze studenta
+  await db.exec(`SET TimeZone = '${Intl.DateTimeFormat().resolvedOptions().timeZone}'`);
   const check = await db.query("SELECT to_regclass('public.products') AS t");
   if (check.rows[0].t === null) {
     statusLine.textContent = "Wczytywanie danych sklepu...";
     await loadInitialData();
   }
   sqlBox.value = localStorage.getItem("editor") ?? "SELECT * FROM products;";
+  paint();
   runButton.disabled = false;
   diagramButton.disabled = false;
   resetButton.disabled = false;
   await showSchema();
   statusLine.textContent = "Baza gotowa";
 }
+
+// nazwy tabel i kolumn do podpowiedzi w edytorze
+let knownTables = new Map();
+attachHints(sqlBox, () => knownTables);
 
 async function showSchema() {
   const res = await db.query(`
@@ -37,6 +51,7 @@ async function showSchema() {
     WHERE table_schema = 'public'
     ORDER BY table_name, ordinal_position`);
   const tables = Map.groupBy(res.rows, (r) => r.table_name);
+  knownTables = new Map([...tables].map(([name, columns]) => [name, columns.map((c) => c.column_name)]));
   const box = document.getElementById("schema");
   box.replaceChildren();
   for (const [name, columns] of tables) {
@@ -58,15 +73,18 @@ async function showSchema() {
   }
 }
 
+function paint() {
+  highlight.innerHTML = highlightSql(sqlBox.value);
+  highlight.scrollTop = sqlBox.scrollTop;
+  highlight.scrollLeft = sqlBox.scrollLeft;
+}
+
 function selectedSql() {
   const { selectionStart: a, selectionEnd: b, value } = sqlBox;
   return a !== b ? value.slice(a, b) : value;
 }
 
 function cellText(value) {
-  if (value instanceof Date) {
-    return value.toISOString().slice(0, 10);
-  }
   if (typeof value === "object") {
     return JSON.stringify(value);
   }
@@ -233,9 +251,17 @@ document.getElementById("save").addEventListener("click", save);
 document.getElementById("load").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (file) sqlBox.value = await file.text();
+  paint();
   localStorage.setItem("editor", sqlBox.value);
 });
-sqlBox.addEventListener("input", () => localStorage.setItem("editor", sqlBox.value));
+sqlBox.addEventListener("input", () => {
+  localStorage.setItem("editor", sqlBox.value);
+  paint();
+});
+sqlBox.addEventListener("scroll", () => {
+  highlight.scrollTop = sqlBox.scrollTop;
+  highlight.scrollLeft = sqlBox.scrollLeft;
+});
 sqlBox.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.ctrlKey) {
     e.preventDefault();

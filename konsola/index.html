@@ -19,8 +19,11 @@
     </aside>
 
     <section class="work">
-      <label for="sql">Zapytanie (Ctrl+Enter uruchamia zaznaczony fragment albo całość)</label>
-      <textarea id="sql" spellcheck="false" autocomplete="off"></textarea>
+      <label for="sql">Zapytanie (Ctrl+Enter uruchamia zaznaczony fragment albo całość, Tab wstawia podpowiedź)</label>
+      <div class="editor">
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="sql" spellcheck="false" autocomplete="off" wrap="off"></textarea>
+      </div>
 
       <div class="buttons">
         <button id="run" disabled>Uruchom</button>
