@@ -1,0 +1,182 @@
+import { PGlite } from "./pglite/index.js";
+
+const sqlBox = document.getElementById("sql");
+const results = document.getElementById("results");
+const statusLine = document.getElementById("status");
+const runButton = document.getElementById("run");
+const resetButton = document.getElementById("reset");
+
+// baza jest zapisywana w przegladarce (IndexedDB), wiec zmiany zostaja po odswiezeniu strony
+const db = new PGlite("idb://sklep-sql");
+
+async function loadInitialData() {
+  const script = await fetch("../cwiczenia/baza/sklep.sql").then((r) => r.text());
+  await db.exec(script);
+}
+
+async function start() {
+  const check = await db.query("SELECT to_regclass('public.products') AS t");
+  if (check.rows[0].t === null) {
+    statusLine.textContent = "Wczytywanie danych sklepu...";
+    await loadInitialData();
+  }
+  sqlBox.value = localStorage.getItem("editor") ?? "SELECT * FROM products;";
+  runButton.disabled = false;
+  resetButton.disabled = false;
+  await showSchema();
+  statusLine.textContent = "Baza gotowa";
+}
+
+async function showSchema() {
+  const res = await db.query(`
+    SELECT table_name, column_name, data_type
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+    ORDER BY table_name, ordinal_position`);
+  const tables = Map.groupBy(res.rows, (r) => r.table_name);
+  const box = document.getElementById("schema");
+  box.replaceChildren();
+  for (const [name, columns] of tables) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = name;
+    const list = document.createElement("ul");
+    for (const c of columns) {
+      const item = document.createElement("li");
+      item.textContent = c.column_name + " ";
+      const type = document.createElement("span");
+      type.className = "type";
+      type.textContent = c.data_type;
+      item.append(type);
+      list.append(item);
+    }
+    details.append(summary, list);
+    box.append(details);
+  }
+}
+
+function selectedSql() {
+  const { selectionStart: a, selectionEnd: b, value } = sqlBox;
+  return a !== b ? value.slice(a, b) : value;
+}
+
+function cellText(value) {
+  if (value instanceof Date) {
+    return value.toISOString().slice(0, 10);
+  }
+  if (typeof value === "object") {
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
+function renderResult(r) {
+  const box = document.createElement("div");
+  box.className = "result";
+  const info = document.createElement("div");
+  info.className = "info";
+  box.append(info);
+
+  if (r.fields.length === 0) {
+    info.textContent = r.affectedRows
+      ? `Polecenie wykonane, liczba zmienionych wierszy: ${r.affectedRows}`
+      : "Polecenie wykonane";
+    return box;
+  }
+
+  info.textContent = `Liczba wierszy: ${r.rows.length}`;
+  const table = document.createElement("table");
+  const head = table.createTHead().insertRow();
+  for (const f of r.fields) {
+    const th = document.createElement("th");
+    th.textContent = f.name;
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of r.rows) {
+    const tr = body.insertRow();
+    for (const f of r.fields) {
+      const td = tr.insertCell();
+      const v = row[f.name];
+      if (v === null) {
+        td.textContent = "NULL";
+        td.className = "null";
+      } else {
+        td.textContent = cellText(v);
+        if (typeof v === "number") td.className = "num";
+      }
+    }
+  }
+  box.append(table);
+  return box;
+}
+
+async function run() {
+  const sql = selectedSql().trim();
+  if (!sql) return;
+  results.replaceChildren();
+  try {
+    const all = await db.exec(sql);
+    for (const r of all) results.append(renderResult(r));
+  } catch (e) {
+    const box = document.createElement("div");
+    box.className = "result error";
+    box.textContent = "Błąd: " + e.message;
+    results.append(box);
+  }
+  await showSchema();
+}
+
+function save() {
+  const blob = new Blob([sqlBox.value], { type: "text/plain" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "rozwiazania.sql";
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+// pierwsze klikniecie tylko pyta, drugie przywraca baze (bez okna dialogowego)
+let resetArmed = false;
+async function reset() {
+  if (!resetArmed) {
+    resetArmed = true;
+    resetButton.textContent = "Kliknij ponownie, aby usunąć zmiany";
+    resetButton.classList.add("confirm");
+    setTimeout(() => {
+      resetArmed = false;
+      resetButton.textContent = "Przywróć bazę początkową";
+      resetButton.classList.remove("confirm");
+    }, 4000);
+    return;
+  }
+  resetArmed = false;
+  resetButton.textContent = "Przywróć bazę początkową";
+  resetButton.classList.remove("confirm");
+  // ROLLBACK konczy transakcje, ktora student mogl zostawic otwarta
+  await db.exec("ROLLBACK; DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+  await loadInitialData();
+  results.replaceChildren();
+  await showSchema();
+  statusLine.textContent = "Przywrócono bazę początkową";
+}
+
+runButton.addEventListener("click", run);
+resetButton.addEventListener("click", reset);
+document.getElementById("save").addEventListener("click", save);
+document.getElementById("load").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (file) sqlBox.value = await file.text();
+  localStorage.setItem("editor", sqlBox.value);
+});
+sqlBox.addEventListener("input", () => localStorage.setItem("editor", sqlBox.value));
+sqlBox.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.ctrlKey) {
+    e.preventDefault();
+    run();
+  }
+});
+
+start().catch((e) => {
+  statusLine.textContent = "Nie udało się uruchomić bazy: " + e.message;
+});

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Konsola SQL - baza sklep</title>
+  <link rel="stylesheet" href="styl.css">
+</head>
+<body>
+  <header>
+    <h1>Konsola SQL</h1>
+    <span id="status" role="status">Uruchamianie bazy...</span>
+  </header>
+
+  <main>
+    <aside aria-labelledby="schema-title">
+      <h2 id="schema-title">Tabele</h2>
+      <div id="schema"></div>
+    </aside>
+
+    <section class="work">
+      <label for="sql">Zapytanie (Ctrl+Enter uruchamia zaznaczony fragment albo całość)</label>
+      <textarea id="sql" spellcheck="false" autocomplete="off"></textarea>
+
+      <div class="buttons">
+        <button id="run" disabled>Uruchom</button>
+        <button id="save">Zapisz do pliku .sql</button>
+        <label class="file">Wczytaj plik .sql <input id="load" type="file" accept=".sql,text/plain"></label>
+        <button id="reset" class="danger" disabled>Przywróć bazę początkową</button>
+      </div>
+
+      <div id="results" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

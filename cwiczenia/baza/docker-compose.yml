@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: sklep-db
+    environment:
+      POSTGRES_USER: student
+      POSTGRES_PASSWORD: student
+      POSTGRES_DB: sklep
+    ports:
+      - "5432:5432"
+    volumes:
+      # przy pierwszym uruchomieniu baza tworzy tabele i wczytuje dane z tego pliku
+      - ./sklep.sql:/docker-entrypoint-initdb.d/sklep.sql:ro
