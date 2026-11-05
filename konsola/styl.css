@@ -103,3 +103,32 @@ td.num { text-align: right; }
 }
 
 .buttons .file { display: inline-block; margin: 0; font-size: inherit; }
+
+.result .stmt {
+  margin: 0 0 0.4rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px dashed #d5d9e0;
+  font: 12px/1.35 ui-monospace, Consolas, monospace;
+  color: #4a5361;
+  white-space: pre-wrap;
+  max-height: 4.2em;
+  overflow: auto;
+}
+
+.schema-view { max-height: none; }
+.schema-scroll { overflow: auto; }
+svg.schema { font: 13px ui-monospace, Consolas, monospace; display: block; }
+svg.schema .table rect { fill: #fff; stroke: #1f3a5f; stroke-width: 1.2; }
+svg.schema .table rect.head { fill: #1f3a5f; }
+svg.schema .table text.name { fill: #fff; font-weight: 600; }
+svg.schema .table text.key { fill: #a15c00; font-size: 11px; font-weight: 600; }
+svg.schema .table text.col { fill: #1d2430; }
+svg.schema .table text.col.pk { text-decoration: underline; }
+svg.schema .table text.type { fill: #6a7280; font-size: 11px; }
+svg.schema .edge path { fill: none; stroke: #4a90d9; stroke-width: 1.6; }
+svg.schema .edge circle { fill: #4a90d9; }
+svg.schema .edge text { fill: #1f3a5f; font-size: 12px; font-weight: 600; }
+svg.schema.focus .table:not(.on) { opacity: 0.35; }
+svg.schema.focus .edge:not(.on) { opacity: 0.15; }
+svg.schema .edge.on path { stroke: #a23b3b; stroke-width: 2.4; }
+svg.schema .edge.on circle { fill: #a23b3b; }

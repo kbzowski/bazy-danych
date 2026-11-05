@@ -1,10 +1,12 @@
 import { PGlite } from "./pglite/index.js";
+import { drawSchema } from "./schemat.js";
 
 const sqlBox = document.getElementById("sql");
 const results = document.getElementById("results");
 const statusLine = document.getElementById("status");
 const runButton = document.getElementById("run");
 const resetButton = document.getElementById("reset");
+const diagramButton = document.getElementById("diagram");
 
 // baza jest zapisywana w przegladarce (IndexedDB), wiec zmiany zostaja po odswiezeniu strony
 const db = new PGlite("idb://sklep-sql");
@@ -22,6 +24,7 @@ async function start() {
   }
   sqlBox.value = localStorage.getItem("editor") ?? "SELECT * FROM products;";
   runButton.disabled = false;
+  diagramButton.disabled = false;
   resetButton.disabled = false;
   await showSchema();
   statusLine.textContent = "Baza gotowa";
@@ -70,7 +73,11 @@ function cellText(value) {
   return String(value);
 }
 
-function renderResult(r) {
+function withoutComments(sql) {
+  return sql.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
+function renderResult(r, sql) {
   const box = document.createElement("div");
   box.className = "result";
   const info = document.createElement("div");
@@ -78,8 +85,10 @@ function renderResult(r) {
   box.append(info);
 
   if (r.fields.length === 0) {
-    info.textContent = r.affectedRows
-      ? `Polecenie wykonane, liczba zmienionych wierszy: ${r.affectedRows}`
+    // przy INSERT/UPDATE/DELETE liczba zmienionych wierszy (takze 0) mowi, czy warunek cos objal
+    const dml = /^(INSERT|UPDATE|DELETE)\b/i.test(withoutComments(sql).trim());
+    info.textContent = dml
+      ? `Polecenie wykonane, liczba zmienionych wierszy: ${r.affectedRows ?? 0}`
       : "Polecenie wykonane";
     return box;
   }
@@ -111,20 +120,64 @@ function renderResult(r) {
   return box;
 }
 
+// dzieli tekst na polecenia po sredniku, pomijajac sredniki w tekstach '...', nazwach "..." i komentarzach
+// shortcut: bez obslugi $$...$$, E'...' i zagniezdzonych /* */, wystarcza do SELECT, DML i DDL z cwiczen
+function splitStatements(text) {
+  const parts = [];
+  let start = 0;
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === "'" || c === '"') {
+      i = text.indexOf(c, i + 1);
+      if (i === -1) break;
+    } else if (c === "-" && text[i + 1] === "-") {
+      i = text.indexOf("\n", i);
+      if (i === -1) break;
+    } else if (c === "/" && text[i + 1] === "*") {
+      i = text.indexOf("*/", i + 2);
+      if (i === -1) break;
+      i++;
+    } else if (c === ";") {
+      parts.push(text.slice(start, i + 1));
+      start = i + 1;
+    }
+    i++;
+  }
+  parts.push(text.slice(start));
+  // fragment z samymi komentarzami (np. znacznik bez rozwiazania) albo sam srednik nie jest poleceniem
+  return parts.map((p) => p.trim()).filter((p) => withoutComments(p).replace(/;/g, "").trim());
+}
+
+function statementLabel(sql) {
+  const box = document.createElement("pre");
+  box.className = "stmt";
+  box.textContent = sql;
+  return box;
+}
+
+// kazde polecenie osobno: blad w jednym nie ukrywa wynikow pozostalych
 async function run() {
   const sql = selectedSql().trim();
   if (!sql) return;
-  results.replaceChildren();
-  try {
-    const all = await db.exec(sql);
-    for (const r of all) results.append(renderResult(r));
-  } catch (e) {
-    const box = document.createElement("div");
-    box.className = "result error";
-    box.textContent = "Błąd: " + e.message;
-    results.append(box);
+  const statements = splitStatements(sql);
+  const out = [];
+  for (const stmt of statements) {
+    let boxes;
+    try {
+      boxes = (await db.exec(stmt)).map((r) => renderResult(r, stmt));
+    } catch (e) {
+      const box = document.createElement("div");
+      box.className = "result error";
+      box.textContent = "Błąd: " + e.message;
+      boxes = [box];
+    }
+    if (statements.length > 1) boxes[0].prepend(statementLabel(stmt));
+    out.push(...boxes);
   }
-  await showSchema();
+  results.replaceChildren(...out);
+  // w przerwanej transakcji odczyt schematu tez konczy sie bledem, panel zostaje wtedy bez zmian
+  await showSchema().catch(() => {});
 }
 
 function save() {
@@ -138,18 +191,20 @@ function save() {
 
 // pierwsze klikniecie tylko pyta, drugie przywraca baze (bez okna dialogowego)
 let resetArmed = false;
+let resetTimer;
 async function reset() {
   if (!resetArmed) {
     resetArmed = true;
     resetButton.textContent = "Kliknij ponownie, aby usunąć zmiany";
     resetButton.classList.add("confirm");
-    setTimeout(() => {
+    resetTimer = setTimeout(() => {
       resetArmed = false;
       resetButton.textContent = "Przywróć bazę początkową";
       resetButton.classList.remove("confirm");
     }, 4000);
     return;
   }
+  clearTimeout(resetTimer);
   resetArmed = false;
   resetButton.textContent = "Przywróć bazę początkową";
   resetButton.classList.remove("confirm");
@@ -162,6 +217,17 @@ async function reset() {
 }
 
 runButton.addEventListener("click", run);
+diagramButton.addEventListener("click", async () => {
+  try {
+    results.replaceChildren(await drawSchema(db));
+  } catch (e) {
+    // np. w przerwanej transakcji katalog tez jest niedostepny
+    const box = document.createElement("div");
+    box.className = "result error";
+    box.textContent = "Błąd: " + e.message;
+    results.replaceChildren(box);
+  }
+});
 resetButton.addEventListener("click", reset);
 document.getElementById("save").addEventListener("click", save);
 document.getElementById("load").addEventListener("change", async (e) => {
