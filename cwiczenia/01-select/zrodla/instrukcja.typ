@@ -99,7 +99,9 @@ wersji systemu bazy danych.
 
 Układ konsoli pokazano na @rys-konsola[rysunku]. Panel _Tabele_ po lewej stronie wymienia tabele bazy;
 kliknięcie nazwy tabeli rozwija listę jej kolumn wraz z typami. Pole _Zapytanie_ przyjmuje jedno
-lub wiele poleceń SQL. Przycisk _Uruchom_ wykonuje zaznaczony fragment tekstu, a gdy nic nie jest
+lub wiele poleceń SQL i wyróżnia kolorem słowa kluczowe, teksty, liczby i komentarze. Po wpisaniu
+dwóch liter pole podpowiada pasujące nazwy tabel, kolumn i słów kluczowych, a klawisz Tab wstawia
+wybraną podpowiedź. Przycisk _Uruchom_ wykonuje zaznaczony fragment tekstu, a gdy nic nie jest
 zaznaczone, całą zawartość pola. Każde polecenie jest wykonywane osobno i daje osobny wynik
 z liczbą wierszy. Gdy poleceń jest kilka, nad każdym wynikiem konsola pokazuje treść polecenia.
 Polecenie z błędem daje komunikat błędu, a pozostałe polecenia są wykonywane dalej. Wyjątkiem jest
@@ -221,16 +223,12 @@ zamówienie. Baza nie pozwala wpisać do klucza obcego wartości, której nie ma
 natomiast zawierać `NULL`, jeśli kolumna na to pozwala.
 
 Schemat bazy, czyli opis jej tabel, kolumn i powiązań między tabelami, przedstawiono na
-@rys-schemat[rysunku]. Linia z grotem prowadzi od klucza obcego do
-tabeli, do której ten klucz się odwołuje. Jeden klient może mieć wiele zamówień, a jedna kategoria
-wiele produktów. Tabela `order_items` zapisuje pozycje zamówień. Jedno zamówienie zawiera wiele
-produktów, a jeden produkt występuje w wielu zamówieniach. Klucz główny tabeli `order_items` składa się
-z dwóch kolumn,
-`order_id` i `product_id`, więc ten sam produkt może wystąpić w danym zamówieniu tylko raz.
+@rys-schemat[rysunku]. Linia łączy klucz obcy z kluczem głównym tabeli, do której ten klucz się
+odwołuje.
 
 #let er(..a) = dnode(shape: fletcher.shapes.rect, ..a)
 #rysunek("rys-schemat", diagram(
-  spacing: (12mm, 9mm),
+  spacing: (15mm, 11mm),
   er((0, 0), tabela-er("customers", ("id  PK", "first_name", "last_name", "email", "city",
     "registered_on")), name: <cu>),
   er((1, 0), tabela-er("orders", ("id  PK", "customer_id  FK", "ordered_on", "status")), name: <or>),
@@ -239,11 +237,44 @@ z dwóch kolumn,
   er((2, 1), tabela-er("products", ("id  PK", "name", "category_id  FK", "price", "stock",
     "description")), name: <pr>),
   er((1, 1), tabela-er("categories", ("id  PK", "name")), name: <ca>),
-  dedge(<or>, <cu>, "-|>"),
-  dedge(<oi>, <or>, "-|>"),
-  dedge(<oi>, <pr>, "-|>"),
-  dedge(<pr>, <ca>, "-|>"),
-), [Schemat bazy sklepu Mydło i Powidło. PK oznacza klucz główny, FK klucz obcy.])
+  dedge(<or>, <cu>, "n?-1!"),
+  dedge(<oi>, <or>, "n?-1!"),
+  dedge(<oi>, <pr>, "n?-1!"),
+  dedge(<pr>, <ca>, "n?-1?"),
+), [Schemat bazy sklepu Mydło i Powidło w notacji kurzej stopki. PK oznacza klucz główny, FK klucz obcy.])
+
+Rysunek stosuje notację kurzej stopki (_crow's foot_), której używa wiele programów do
+projektowania baz, m.in. narzędzie ERD w pgAdmin. Znacznik na końcu linii przy danej tabeli określa, ile
+wierszy tej tabeli może odpowiadać jednemu wierszowi tabeli po drugiej stronie linii. Znaczenie
+znaczników podaje poniższa tabela.
+
+#let znacznik(m) = diagram(spacing: 13mm, dedge((0, 0), (1, 0), m))
+#table(
+  columns: (auto, 1fr),
+  align: horizon,
+  table.header[Znacznik][Liczba wierszy tabeli, przy której stoi znacznik],
+  znacznik("-1!"), [dokładnie jeden],
+  znacznik("-1?"), [zero albo jeden],
+  znacznik("-n?"), [zero, jeden albo wiele],
+  znacznik("-n!"), [jeden albo wiele],
+)
+
+Linia między tabelami `customers` i `orders` ma przy `orders` rozwidlenie z kółkiem, więc jeden klient
+może mieć zero, jedno albo wiele zamówień. Przy `customers` stoją dwie kreski, więc każde zamówienie
+należy do dokładnie jednego klienta. Wynika to z ograniczenia `NOT NULL` kolumny `customer_id`, które
+nie pozwala zapisać zamówienia bez klienta. Kolumna `category_id` w tabeli `products` dopuszcza
+`NULL`, dlatego przy `categories` stoi kółko z kreską: produkt należy do jednej kategorii albo do
+żadnej.
+
+Powiązania tabel dzieli się na trzy typy według największej liczby wierszy po obu stronach linii:
+jeden do jednego (1:1), jeden do wielu (1:N) i wiele do wielu (N:M). Wszystkie linie na
+@rys-schemat[rysunku] przedstawiają powiązania jeden do wielu, rozpoznawane po rozwidleniu na jednym
+końcu linii i kresce na drugim. Powiązanie wiele do wielu łączy zamówienia z produktami, ponieważ
+jedno zamówienie zawiera wiele produktów, a jeden produkt występuje w wielu zamówieniach. Baza zapisuje
+je w osobnej tabeli `order_items`, która ma dwa powiązania jeden do wielu: z tabelą `orders` i z tabelą
+`products`. Każdy wiersz tej tabeli to jedna pozycja zamówienia. Klucz główny tabeli `order_items` składa
+się z dwóch kolumn, `order_id` i `product_id`, więc ten sam produkt może wystąpić w danym zamówieniu
+tylko raz.
 
 #table(
   columns: (auto, 1fr),
@@ -264,12 +295,12 @@ także tabele utworzone później.
   W konsoli kliknij przycisk _Schemat bazy_, a następnie najedź kursorem myszy na tabelę `orders`.
 ]
 
-Pod przyciskami pojawia się diagram tabel z oznaczeniem kluczy (PK, FK) i liniami powiązań.
-Po najechaniu na tabelę `orders` wyróżnione zostają jej dwa powiązania, a pozostałe tabele
-przygasają (@rys-schemat-konsola[rys.]). Linia do tabeli `customers` ma przy kliencie oznaczenie 1,
-a przy zamówieniu N, ponieważ jeden klient może złożyć wiele zamówień. Linia do tabeli `order_items`
-pokazuje, że jedno zamówienie ma wiele pozycji. Kolejne kliknięcie przycisku _Uruchom_ zastępuje
-diagram wynikiem zapytania.
+Pod przyciskami pojawia się diagram tabel z oznaczeniem kluczy (PK, FK) i liniami powiązań
+w tej samej notacji kurzej stopki. Po najechaniu na tabelę `orders` wyróżnione zostają jej dwa
+powiązania, a pozostałe tabele przygasają (@rys-schemat-konsola[rys.]). Linia do tabeli `customers`
+ma przy niej dwie kreski, a przy tabeli `orders` rozwidlenie z kółkiem. Linia do tabeli `order_items`
+pokazuje, że jedno zamówienie ma zero, jedną albo wiele pozycji. Kolejne kliknięcie przycisku
+_Uruchom_ zastępuje diagram wynikiem zapytania.
 
 #zrzut("rys-schemat-konsola", "zrzuty/03_schemat.png", [Diagram _Schemat bazy_ w konsoli SQL
 z wyróżnionymi powiązaniami tabeli `orders`.])
