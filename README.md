@@ -12,5 +12,6 @@ pracy (instalator PostgreSQL, Docker) opisuje część 0 instrukcji do ćwiczeni
 
 - `konsola/` – konsola SQL w przeglądarce,
 - `cwiczenia/baza/` – skrypt `sklep.sql` tworzący bazę oraz plik `docker-compose.yml`,
+- `cwiczenia/01-select/` – ćwiczenie 1: zapytania do jednej tabeli i agregacja.
 
 Rozwiązania zadań oddaje się w kursie UPEL.
