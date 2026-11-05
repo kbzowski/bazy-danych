@@ -20,7 +20,12 @@ async function readSchema(db) {
     JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = ANY (con.conkey)
     WHERE con.contype = 'p' AND con.connamespace = 'public'::regnamespace`);
   const refs = await db.query(`
-    SELECT c.relname AS src, a.attname AS src_col, cf.relname AS dst, af.attname AS dst_col
+    SELECT c.relname AS src, a.attname AS src_col, cf.relname AS dst, af.attname AS dst_col,
+      a.attnotnull AS required,
+      -- klucz obcy, ktory jest tez kluczem glownym albo UNIQUE, daje powiazanie jeden do jednego
+      EXISTS (SELECT 1 FROM pg_constraint u
+              WHERE u.conrelid = con.conrelid AND u.contype IN ('p', 'u')
+                AND u.conkey @> con.conkey AND u.conkey <@ con.conkey) AS single
     FROM pg_constraint con
     CROSS JOIN LATERAL unnest(con.conkey, con.confkey) AS k(s, d)
     JOIN pg_class c ON c.oid = con.conrelid
@@ -57,6 +62,24 @@ function levels(tables, refs) {
   return level;
 }
 
+// znacznik kurzej stopki (crow's foot) przy koncu linii; dir to kierunek, w ktorym linia odchodzi od tabeli
+// one: dokladnie jeden, zero-one: zero albo jeden, zero-many: zero albo wiele
+function crowFoot(x, y, dir, kind) {
+  const g = el("g", { class: `mark ${kind}` });
+  const at = (d) => x + dir * d;
+  if (kind === "zero-many") {
+    g.append(el("path", { d: `M${x},${y - 7} L${at(12)},${y} L${x},${y + 7}` }));
+  } else {
+    g.append(el("path", { d: `M${at(8)},${y - 7} V${y + 7}` }));
+  }
+  if (kind === "one") {
+    g.append(el("path", { d: `M${at(13)},${y - 7} V${y + 7}` }));
+  } else {
+    g.append(el("circle", { cx: at(kind === "zero-many" ? 18 : 17), cy: y, r: 4.5 }));
+  }
+  return g;
+}
+
 function el(name, attrs = {}, text) {
   const e = document.createElementNS(SVG, name);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -72,7 +95,9 @@ export async function drawSchema(db) {
   info.className = "info";
   info.textContent =
     "Schemat bazy. PK oznacza klucz główny, FK klucz obcy. Linia łączy klucz obcy z kluczem głównym " +
-    "tabeli wskazywanej; 1 i N oznaczają jeden i wiele. Najechanie na tabelę wyróżnia jej powiązania.";
+    "tabeli wskazywanej. Znacznik przy tabeli mówi, ile jej wierszy może odpowiadać jednemu wierszowi " +
+    "tabeli po drugiej stronie linii: dwie kreski oznaczają dokładnie jeden, kółko z kreską zero albo jeden, " +
+    "kółko z rozwidleniem zero, jeden albo wiele. Najechanie na tabelę wyróżnia jej powiązania.";
   box.append(info);
   if (tables.size === 0) {
     info.textContent = "Baza nie zawiera tabel.";
@@ -132,11 +157,9 @@ export async function drawSchema(db) {
     const dx = (leftward ? -1 : 1) * Math.max(40, Math.abs(x2 - x1) / 2);
     const g = el("g", { class: "edge", "data-src": r.src, "data-dst": r.dst });
     g.append(el("path", { d: `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}` }));
-    g.append(el("circle", { cx: x1, cy: y1, r: 3 }));
-    g.append(el("circle", { cx: x2, cy: y2, r: 3 }));
     const off = leftward ? -1 : 1;
-    g.append(el("text", { x: x1 + off * 10, y: y1 - 5, "text-anchor": leftward ? "end" : "start" }, "N"));
-    g.append(el("text", { x: x2 - off * 10, y: y2 - 5, "text-anchor": leftward ? "start" : "end" }, "1"));
+    g.append(crowFoot(x1, y1, off, r.single ? "zero-one" : "zero-many"));
+    g.append(crowFoot(x2, y2, -off, r.required ? "one" : "zero-one"));
     edges.append(g);
   }
   svg.append(edges);
