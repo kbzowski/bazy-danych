@@ -21,7 +21,9 @@ async function readSchema(db) {
     WHERE con.contype = 'p' AND con.connamespace = 'public'::regnamespace`);
   const refs = await db.query(`
     SELECT c.relname AS src, a.attname AS src_col, cf.relname AS dst, af.attname AS dst_col,
-      a.attnotnull AS required,
+      -- powiazanie jest obowiazkowe, gdy zadna kolumna klucza obcego nie dopuszcza NULL
+      NOT EXISTS (SELECT 1 FROM pg_attribute n
+                  WHERE n.attrelid = con.conrelid AND n.attnum = ANY (con.conkey) AND NOT n.attnotnull) AS required,
       -- klucz obcy, ktory jest tez kluczem glownym albo UNIQUE, daje powiazanie jeden do jednego
       EXISTS (SELECT 1 FROM pg_constraint u
               WHERE u.conrelid = con.conrelid AND u.contype IN ('p', 'u')
@@ -62,7 +64,7 @@ function levels(tables, refs) {
   return level;
 }
 
-// znacznik kurzej stopki (crow's foot) przy koncu linii; dir to kierunek, w ktorym linia odchodzi od tabeli
+// symbol kurzej stopki (crow's foot) przy koncu linii; dir to kierunek, w ktorym linia odchodzi od tabeli
 // one: dokladnie jeden, zero-one: zero albo jeden, zero-many: zero albo wiele
 function crowFoot(x, y, dir, kind) {
   const g = el("g", { class: `mark ${kind}` });
@@ -95,9 +97,10 @@ export async function drawSchema(db) {
   info.className = "info";
   info.textContent =
     "Schemat bazy. PK oznacza klucz główny, FK klucz obcy. Linia łączy klucz obcy z kluczem głównym " +
-    "tabeli wskazywanej. Znacznik przy tabeli mówi, ile jej wierszy może odpowiadać jednemu wierszowi " +
-    "tabeli po drugiej stronie linii: dwie kreski oznaczają dokładnie jeden, kółko z kreską zero albo jeden, " +
-    "kółko z rozwidleniem zero, jeden albo wiele. Najechanie na tabelę wyróżnia jej powiązania.";
+    "tabeli wskazywanej. Symbol przy tabeli określa, ile wierszy tej tabeli może odpowiadać jednemu " +
+    "wierszowi tabeli po drugiej stronie linii. Dwie kreski oznaczają dokładnie jeden wiersz, kółko " +
+    "z kreską zero albo jeden, a rozwidlenie z kółkiem zero, jeden albo wiele. Najechanie kursorem " +
+    "na tabelę wyróżnia jej powiązania.";
   box.append(info);
   if (tables.size === 0) {
     info.textContent = "Baza nie zawiera tabel.";

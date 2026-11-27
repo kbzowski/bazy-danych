@@ -25,7 +25,8 @@ async function loadInitialData() {
 
 async function start() {
   // strefa czasowa przegladarki, tak jak w serwerze zainstalowanym na komputerze studenta
-  await db.exec(`SET TimeZone = '${Intl.DateTimeFormat().resolvedOptions().timeZone}'`);
+  // nieznana nazwa strefy (np. Etc/Unknown) nie moze zatrzymac startu, zostaje wtedy UTC
+  await db.exec(`SET TimeZone = '${Intl.DateTimeFormat().resolvedOptions().timeZone}'`).catch(() => {});
   const check = await db.query("SELECT to_regclass('public.products') AS t");
   if (check.rows[0].t === null) {
     statusLine.textContent = "Wczytywanie danych sklepu...";
@@ -120,11 +121,11 @@ function renderResult(r, sql) {
     head.append(th);
   }
   const body = table.createTBody();
+  // wiersze jako tablice, bo kolumny wyniku moga miec te same nazwy, np. count(*), count(city)
   for (const row of r.rows) {
     const tr = body.insertRow();
-    for (const f of r.fields) {
+    for (const v of row) {
       const td = tr.insertCell();
-      const v = row[f.name];
       if (v === null) {
         td.textContent = "NULL";
         td.className = "null";
@@ -183,7 +184,7 @@ async function run() {
   for (const stmt of statements) {
     let boxes;
     try {
-      boxes = (await db.exec(stmt)).map((r) => renderResult(r, stmt));
+      boxes = (await db.exec(stmt, { rowMode: "array" })).map((r) => renderResult(r, stmt));
     } catch (e) {
       const box = document.createElement("div");
       box.className = "result error";

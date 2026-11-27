@@ -1,9 +1,12 @@
 // Podpowiadanie nazw w edytorze: tabele i kolumny z bazy, slowa kluczowe i funkcje SQL.
 // Lista pojawia sie po wpisaniu dwoch liter (albo po Ctrl+Spacja), Tab wstawia wybrana nazwe.
 // Enter wstawia nazwe dopiero po wybraniu jej strzalka, inaczej konczy wiersz jak zwykle.
+// Bez listy Tab wstawia wciecie, a Shift+Tab przenosi kursor do poprzedniego elementu strony.
 import { KEYWORDS, FUNCTIONS } from "./podswietlanie.js";
 
 const LIMIT = 8;
+// po tych slowach podpowiadamy tylko nazwy tabel
+const TABLE_CONTEXT = /\b(from|join|into|update|table)\s+\w*$/i;
 
 // getTables zwraca Map, w ktorej kluczem jest nazwa tabeli, a wartoscia lista nazw jej kolumn
 export function attachHints(box, getTables) {
@@ -26,7 +29,7 @@ export function attachHints(box, getTables) {
     if (qualified) {
       // po "tabela." tylko kolumny tej tabeli
       names = tables.get(qualified[1].toLowerCase()) ?? [];
-    } else if (/\b(from|join|into|update|table)\s+\w*$/i.test(before)) {
+    } else if (TABLE_CONTEXT.test(before)) {
       names = [...tables.keys()];
     } else {
       // najpierw kolumny tabel uzytych w poleceniu, potem pozostale nazwy z bazy, na koncu slowa SQL
@@ -59,6 +62,13 @@ export function attachHints(box, getTables) {
       top: box.offsetTop + box.clientTop + parseFloat(style.paddingTop)
         + lines.length * lineHeight - box.scrollTop,
     };
+  }
+
+  function knownWord(word, before) {
+    const w = word.toLowerCase();
+    const tables = getTables();
+    if (TABLE_CONTEXT.test(before)) return tables.has(w);
+    return KEYWORDS.has(w) || FUNCTIONS.has(w) || tables.has(w) || [...tables.values()].some((c) => c.includes(w));
   }
 
   function hide() {
@@ -94,6 +104,8 @@ export function attachHints(box, getTables) {
     if (line.includes("--") || (before.match(/'/g)?.length ?? 0) % 2 === 1) return hide();
     const word = /\w*$/.exec(before)[0];
     if (!manual && word.length < 2) return hide();
+    // po calym slowie (np. DESC, name) lista nie otwiera sie sama, wiec strzalki przesuwaja kursor
+    if (!manual && knownWord(word, before)) return hide();
     start = caret - word.length;
     items = candidates(before, word);
     active = 0;
@@ -102,14 +114,18 @@ export function attachHints(box, getTables) {
     render();
   }
 
+  // execCommand zachowuje mozliwosc cofniecia (Ctrl+Z), setRangeText nie
+  function insert(text) {
+    if (!document.execCommand("insertText", false, text)) {
+      box.setRangeText(text, box.selectionStart, box.selectionEnd, "end");
+      box.dispatchEvent(new Event("input"));
+    }
+  }
+
   function accept(i) {
     const name = items[i];
     box.setSelectionRange(start, box.selectionStart);
-    // execCommand zachowuje mozliwosc cofniecia (Ctrl+Z), setRangeText nie
-    if (!document.execCommand("insertText", false, name)) {
-      box.setRangeText(name, start, box.selectionEnd, "end");
-      box.dispatchEvent(new Event("input"));
-    }
+    insert(name);
     hide();
   }
 
@@ -122,7 +138,14 @@ export function attachHints(box, getTables) {
       update(true);
       return;
     }
-    if (list.hidden) return;
+    if (list.hidden) {
+      if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        // przy zaznaczonym tekscie Tab nic nie robi, zeby nie zastapic zaznaczenia spacjami
+        if (box.selectionStart === box.selectionEnd) insert("    ");
+      }
+      return;
+    }
     if (e.key === "Enter" && e.ctrlKey) return hide();
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
