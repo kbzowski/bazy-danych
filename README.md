@@ -1,7 +1,7 @@
 # Bazy danych. Ćwiczenia z SQL
 
 Materiały do ćwiczeń wprowadzających do języka SQL. Wszystkie ćwiczenia korzystają z jednej bazy
-danych sklepu internetowego Mydło i Powidło sp. z o.o. (firma fikcyjna) w systemie PostgreSQL 18.
+danych sklepu internetowego Mydło i Powidło sp. z o.o. w systemie PostgreSQL 18.
 
 Konsola SQL w przeglądarce: [kbzowski.github.io/bazy-danych/konsola](https://kbzowski.github.io/bazy-danych/konsola/)
 
