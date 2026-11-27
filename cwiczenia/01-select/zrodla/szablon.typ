@@ -17,43 +17,69 @@
 #let dtag(body) = text(font: sans-head, size: 8pt, fill: muted, body)
 #let dedge(..a) = edge(stroke: 0.9pt + accent, ..a)
 
-#let ramka(label, color, light, body) = block(
-  fill: light, stroke: (left: 2.5pt + color), radius: (right: 3pt),
-  inset: (left: 11pt, right: 10pt, y: 9pt), width: 100%, above: 1.1em, below: 1.1em, breakable: false,
-  [#text(font: sans-head, size: 7.5pt, weight: "bold", tracking: 0.09em, fill: color)[#label]
-   #v(1pt)
-   #set par(justify: false)
-   #body],
-)
-#let krok(body) = ramka("KROK", accent, accent-light, body)
-#let uwaga(body) = ramka("UWAGA", warn, warn-light, body)
+// w eksporcie HTML (ksiazka w UPEL) ramka to blok z klasami Bootstrap, ktore ma motyw UPEL
+#let ramka(label, color, light, body, cls: "alert-secondary") = context if target() == "html" {
+  html.elem("div", attrs: (class: "alert " + cls, role: "note"), {
+    html.elem("div", attrs: (class: "small fw-bold mb-1"), label)
+    body
+  })
+} else {
+  block(
+    fill: light, stroke: (left: 2.5pt + color), radius: (right: 3pt),
+    inset: (left: 11pt, right: 10pt, y: 9pt), width: 100%, above: 1.1em, below: 1.1em, breakable: false,
+    [#text(font: sans-head, size: 7.5pt, weight: "bold", tracking: 0.09em, fill: color)[#label]
+     #v(1pt)
+     #set par(justify: false)
+     #body],
+  )
+}
+#let krok(body) = ramka("KROK", accent, accent-light, body, cls: "alert-primary")
+#let uwaga(body) = ramka("UWAGA", warn, warn-light, body, cls: "alert-warning")
 // zadanie do oddania: numer (np. "9*"), tresc i wynik do sprawdzenia
 #let zadanie(nr, body, wynik) = ramka(
   if nr.ends-with("*") [ZADANIE #nr · DLA CHĘTNYCH] else [ZADANIE #nr],
   rgb("#5b3f8c"), rgb("#f4f0fa"),
   [#body #v(2pt) #text(size: 9pt)[#show raw: box; _Wynik do sprawdzenia:_ #wynik]],
+  cls: "alert-secondary",
 )
+// test cwiczeniowy w kursie UPEL po danej czesci; w ksiazce UPEL z odnosnikiem
+#let upel-test(nazwa, zakres, cmid) = context if target() == "html" {
+  html.elem("div", attrs: (class: "alert alert-info"), [Wiedzę z #zakres sprawdza test
+    #link("https://upel.agh.edu.pl/mod/quiz/view.php?id=" + str(cmid))[#strong(nazwa)] w kursie UPEL.
+    Test nie wpływa na ocenę, a po każdej odpowiedzi pokazuje wyjaśnienie.])
+} else {
+  ramka("TEST W KURSIE UPEL", rgb("#2f6f5e"), rgb("#edf6f3"))[Wiedzę z #zakres sprawdza test
+    _#nazwa _ w kursie UPEL. Test nie wpływa na ocenę, a po każdej odpowiedzi pokazuje wyjaśnienie.]
+}
 // objasnienie nazwy przy pierwszym wystapieniu, np. #pojecie("Samba")[...]
-#let pojecie(nazwa, body) = ramka("POJĘCIE", rgb("#2f6f5e"), rgb("#edf6f3"), [#strong(nazwa). #body])
+#let pojecie(nazwa, body) = ramka("POJĘCIE", rgb("#2f6f5e"), rgb("#edf6f3"), [#strong(nazwa). #body], cls: "alert-success")
 
 // jedna numeracja dla zrzutow i diagramow, w tekscie odwolanie @id[rys.] albo @id[rysunku]
-#let ilustracja(id, body, cap, width) = align(center, block(width: width)[
-  #figure(body, caption: cap, supplement: [Rys.], kind: "rys") #label(id)
-])
-#let rysunek(id, body, cap, width: 100%) = ilustracja(id, body, cap, width)
+#let ilustracja(id, body, cap, width) = context if target() == "html" {
+  [#figure(body, caption: cap, supplement: [Rys.], kind: "rys") #label(id)]
+} else {
+  align(center, block(width: width)[
+    #figure(body, caption: cap, supplement: [Rys.], kind: "rys") #label(id)
+  ])
+}
+#let rysunek(id, body, cap, width: 100%) = ilustracja(id, context if target() == "html" { html.frame(body) } else { body }, cap, width)
 // typst compile --input brudnopis=1 wstawia ramke zamiast brakujacego pliku
 #let zrzut(id, path, cap, width: 100%) = ilustracja(id,
   if "brudnopis" in sys.inputs {
     rect(width: 100%, height: 3cm, stroke: 0.5pt + luma(200))[#align(center + horizon)[ZRZUT: #path]]
   } else {
-    box(stroke: 0.5pt + luma(200), radius: 2pt, clip: true, image(path, width: 100%))
+    context if target() == "html" { image(path) } else {
+      box(stroke: 0.5pt + luma(200), radius: 2pt, clip: true, image(path, width: 100%))
+    }
   },
   cap, width)
 
 #let w-kodzie = state("w-kodzie", false)
 
 // wyjscie terminala jako tekst, np. #konsola(```...```)
-#let konsola(r, size: 8.5pt) = block(
+#let konsola(r, size: 8.5pt) = context if target() == "html" {
+  html.elem("pre", attrs: (class: "bg-dark text-light p-3 rounded"), r.text)
+} else { block(
   fill: rgb("#1e2430"), inset: (x: 11pt, y: 9pt), radius: 3pt, width: 100%, above: 1.1em, below: 1.1em, breakable: false,
   {
     set par(justify: false, leading: 0.5em)
@@ -61,10 +87,24 @@
     text(font: mono, size: size, fill: luma(232), r.text)
     w-kodzie.update(false)
   },
-)
+) }
 
-#let cwiczenie(tytul: "", body) = {
-  set document(title: tytul, author: "Bazy danych")
+// wersja HTML: bez ustawien strony, z numeracja czesci i odwolaniami jak w PDF
+#let cwiczenie-html(tytul, body) = {
+  set heading(numbering: (..n) => numbering("1.", n.pos().first() - 1, ..n.pos().slice(1)))
+  show ref: it => {
+    let el = it.element
+    if el != none and el.func() == heading {
+      let n = numbering(el.numbering, ..counter(heading).at(el.location())).trim(".", at: end)
+      link(el.location(), [#it.supplement~#n])
+    } else { it }
+  }
+  show outline: none
+  html.elem("h1", tytul)
+  body
+}
+
+#let cwiczenie(tytul: "", body) = context if target() == "html" { cwiczenie-html(tytul, body) } else {
   set page(
     paper: "a4",
     margin: (x: 2.2cm, top: 2.2cm, bottom: 2cm),

@@ -1,4 +1,5 @@
 #import "szablon.typ": *
+#set document(title: "Zapytania do jednej tabeli i agregacja", author: "Bazy danych")
 #show: cwiczenie.with(tytul: "Zapytania do jednej tabeli i agregacja")
 
 // tabela w diagramie schematu: nazwa i lista kolumn
@@ -11,7 +12,7 @@
   #text(font: mono, size: 7.5pt, kolumny.join(linebreak()))
 ]
 
-Instrukcja wprowadza w język SQL na przykładzie bazy danych sklepu internetowego Mydło i Powidło sp. z o.o. (firma fikcyjna). Obejmuje odczyt
+Instrukcja wprowadza w język SQL na przykładzie bazy danych sklepu internetowego Mydło i Powidło sp. z o.o.. Obejmuje odczyt
 danych z jednej tabeli: wybór kolumn, filtrowanie wierszy warunkami, sortowanie, ograniczanie liczby
 wierszy wyniku oraz obliczenia na grupach wierszy. Wcześniejsza znajomość baz danych nie jest wymagana.
 
@@ -27,11 +28,11 @@ kolumn oddzielono znakiem `|`, który nie należy do wyniku; w konsoli każda wa
 w osobnej kolumnie tabeli. Instrukcja zawiera 19 zadań podstawowych i cztery zadania z gwiazdką
 (9, 12, 22 i 23), które są trudniejsze i nieobowiązkowe. @roz-zadania[Część] zawiera zadania łączące materiał
 z całej instrukcji, a @roz-podsumowanie[część] zestawia budowę zapytania i typowe komunikaty błędów. Rozwiązania zapisuje się w jednym
-pliku, który oddaje się w kursie UPEL (@roz-oddanie[część]).
+pliku tekstowym, a w kursie UPEL oddaje się jego treść albo sam plik (@roz-oddanie[część]).
 
 Po zakończeniu ćwiczenia student potrafi:
 
-- odczytać schemat bazy: tabele, kolumny, klucze główne i obce,
+- odczytać schemat bazy: tabele, kolumny, klucze główne i obce oraz typy powiązań między tabelami,
 - napisać zapytanie `SELECT`, które wybiera kolumny i oblicza wyrażenia,
 - wybrać wiersze warunkami z operatorami `AND`, `OR`, `IN`, `BETWEEN`, `LIKE` i `IS NULL`,
 - posortować wynik, ograniczyć liczbę wierszy i usunąć powtórzenia,
@@ -92,28 +93,37 @@ Wykonuje te same polecenia SQL co pełny serwer PostgreSQL.]
   Kliknij przycisk _Uruchom_ albo naciśnij klawisze Ctrl+Enter.
 ]
 
-Pod polem zapytania pojawia się wynik: jeden wiersz z opisem wersji, który zaczyna się od
+Pod polem _Zapytanie_ pojawia się wynik: jeden wiersz z opisem wersji, który zaczyna się od
 `PostgreSQL 18.6 (PGlite 0.5.15)`. Funkcja to nazwana operacja, która oblicza i zwraca wartość;
 argumenty podaje się w nawiasie po nazwie. Funkcja `version()` nie ma argumentów i zwraca opis
 wersji systemu bazy danych.
 
 Układ konsoli pokazano na @rys-konsola[rysunku]. Panel _Tabele_ po lewej stronie wymienia tabele bazy;
 kliknięcie nazwy tabeli rozwija listę jej kolumn wraz z typami. Pole _Zapytanie_ przyjmuje jedno
-lub wiele poleceń SQL i wyróżnia kolorem słowa kluczowe, teksty, liczby i komentarze. Po wpisaniu
-dwóch liter pole podpowiada pasujące nazwy tabel, kolumn i słów kluczowych, a klawisz Tab wstawia
-wybraną podpowiedź. Przycisk _Uruchom_ wykonuje zaznaczony fragment tekstu, a gdy nic nie jest
-zaznaczone, całą zawartość pola. Każde polecenie jest wykonywane osobno i daje osobny wynik
-z liczbą wierszy. Gdy poleceń jest kilka, nad każdym wynikiem konsola pokazuje treść polecenia.
-Polecenie z błędem daje komunikat błędu, a pozostałe polecenia są wykonywane dalej. Wyjątkiem jest
+lub wiele poleceń SQL i wyróżnia kolorem słowa kluczowe, nazwy funkcji, teksty w apostrofach, liczby
+i komentarze.
+
+Po wpisaniu dwóch liter pod kursorem pojawia się lista podpowiedzi, czyli pasujących nazw tabel,
+kolumn, funkcji i słów kluczowych. Pierwsza pozycja listy jest wyróżniona od razu. Klawisz Tab albo
+kliknięcie wstawia wyróżnioną nazwę, klawisze strzałek w górę i w dół przesuwają wyróżnienie,
+a klawisz Esc zamyka listę. Klawisz Enter kończy wiersz, a nazwę z listy wstawia tylko po
+przesunięciu wyróżnienia strzałką. Gdy wpisane litery tworzą już pełne słowo, np. `desc`, lista się
+nie pojawia; otwierają ją wtedy klawisze Ctrl+Spacja. Gdy lista nie jest widoczna, klawisz Tab
+wstawia wcięcie.
+
+Przycisk _Uruchom_ wykonuje zaznaczony fragment tekstu, a gdy nic nie jest zaznaczone, całą
+zawartość pola. Każde polecenie jest wykonywane osobno i daje osobny wynik z liczbą wierszy. Gdy
+poleceń jest kilka, nad każdym wynikiem konsola pokazuje treść polecenia. Dla polecenia z błędem
+konsola wyświetla komunikat błędu, a pozostałe polecenia są wykonywane dalej. Wyjątkiem jest
 niezamknięty apostrof. Konsola traktuje wtedy całą dalszą część pola jako tekst, więc kolejne
-polecenia nie zostają wykonane. Wartość `NULL`
-jest wyróżniona szarą kursywą. Przycisk _Schemat bazy_ rysuje diagram tabel i powiązań
-między nimi (@roz-baza[część]).
+polecenia nie zostają wykonane. Wartość `NULL`, oznaczająca brak wartości (@roz-baza[część]), jest
+wyróżniona szarą kursywą (na @rys-konsola[rysunku] w kolumnie `description`). Przycisk _Schemat
+bazy_ rysuje diagram tabel i powiązań między nimi (@roz-baza[część]).
 
 #zrzut("rys-konsola", "zrzuty/01_konsola.png", [Konsola SQL: panel _Tabele_, pole _Zapytanie_,
 przyciski i wynik zapytania.], width: 95%)
 
-Zawartość pola zapytania i zmiany w bazie są zapamiętywane w przeglądarce i pozostają po odświeżeniu
+Zawartość pola _Zapytanie_ i zmiany w bazie są zapamiętywane w przeglądarce i pozostają po odświeżeniu
 strony. Dotyczy to jednej przeglądarki na jednym komputerze; pracę przenosi się na inny komputer
 za pomocą pliku z rozwiązaniami. W oknie prywatnym (incognito) przeglądarka usuwa bazę i zawartość
 pola po zamknięciu okna. Przycisk _Przywróć bazę początkową_ przywraca stan początkowy bazy,
@@ -222,9 +232,9 @@ sposób łączą wiersze obu tabel. Na przykład kolumna `customer_id` w tabeli 
 zamówienie. Baza nie pozwala wpisać do klucza obcego wartości, której nie ma w tabeli wskazywanej. Klucz obcy może
 natomiast zawierać `NULL`, jeśli kolumna na to pozwala.
 
-Schemat bazy, czyli opis jej tabel, kolumn i powiązań między tabelami, przedstawiono na
-@rys-schemat[rysunku]. Linia łączy klucz obcy z kluczem głównym tabeli, do której ten klucz się
-odwołuje.
+Powiązanie łączy wiersze dwóch tabel za pomocą klucza obcego. Schemat bazy, czyli opis jej tabel,
+kolumn i powiązań, przedstawiono na @rys-schemat[rysunku]. Każde powiązanie przedstawia na nim linia
+między tabelą z kluczem obcym a tabelą, do której ten klucz się odwołuje.
 
 #let er(..a) = dnode(shape: fletcher.shapes.rect, ..a)
 #rysunek("rys-schemat", diagram(
@@ -243,38 +253,7 @@ odwołuje.
   dedge(<pr>, <ca>, "n?-1?"),
 ), [Schemat bazy sklepu Mydło i Powidło w notacji kurzej stopki. PK oznacza klucz główny, FK klucz obcy.])
 
-Rysunek stosuje notację kurzej stopki (_crow's foot_), której używa wiele programów do
-projektowania baz, m.in. narzędzie ERD w pgAdmin. Znacznik na końcu linii przy danej tabeli określa, ile
-wierszy tej tabeli może odpowiadać jednemu wierszowi tabeli po drugiej stronie linii. Znaczenie
-znaczników podaje poniższa tabela.
-
-#let znacznik(m) = diagram(spacing: 13mm, dedge((0, 0), (1, 0), m))
-#table(
-  columns: (auto, 1fr),
-  align: horizon,
-  table.header[Znacznik][Liczba wierszy tabeli, przy której stoi znacznik],
-  znacznik("-1!"), [dokładnie jeden],
-  znacznik("-1?"), [zero albo jeden],
-  znacznik("-n?"), [zero, jeden albo wiele],
-  znacznik("-n!"), [jeden albo wiele],
-)
-
-Linia między tabelami `customers` i `orders` ma przy `orders` rozwidlenie z kółkiem, więc jeden klient
-może mieć zero, jedno albo wiele zamówień. Przy `customers` stoją dwie kreski, więc każde zamówienie
-należy do dokładnie jednego klienta. Wynika to z ograniczenia `NOT NULL` kolumny `customer_id`, które
-nie pozwala zapisać zamówienia bez klienta. Kolumna `category_id` w tabeli `products` dopuszcza
-`NULL`, dlatego przy `categories` stoi kółko z kreską: produkt należy do jednej kategorii albo do
-żadnej.
-
-Powiązania tabel dzieli się na trzy typy według największej liczby wierszy po obu stronach linii:
-jeden do jednego (1:1), jeden do wielu (1:N) i wiele do wielu (N:M). Wszystkie linie na
-@rys-schemat[rysunku] przedstawiają powiązania jeden do wielu, rozpoznawane po rozwidleniu na jednym
-końcu linii i kresce na drugim. Powiązanie wiele do wielu łączy zamówienia z produktami, ponieważ
-jedno zamówienie zawiera wiele produktów, a jeden produkt występuje w wielu zamówieniach. Baza zapisuje
-je w osobnej tabeli `order_items`, która ma dwa powiązania jeden do wielu: z tabelą `orders` i z tabelą
-`products`. Każdy wiersz tej tabeli to jedna pozycja zamówienia. Klucz główny tabeli `order_items` składa
-się z dwóch kolumn, `order_id` i `product_id`, więc ten sam produkt może wystąpić w danym zamówieniu
-tylko raz.
+Zawartość tabel zestawiono poniżej. Nazwy tabel i kolumn są zapisane po angielsku, a dane po polsku.
 
 #table(
   columns: (auto, 1fr),
@@ -288,24 +267,74 @@ tylko raz.
   [`order_items`], [pozycje zamówień: zamówienie, produkt, liczba sztuk (`quantity`)],
 )
 
-Ten sam schemat rysuje konsola SQL na podstawie aktualnej zawartości bazy, więc diagram obejmuje
-także tabele utworzone później.
+#let symbol(m) = context if target() == "html" { html.frame(diagram(spacing: 13mm, dedge((0, 0), (1, 0), m))) } else { diagram(spacing: 13mm, dedge((0, 0), (1, 0), m)) }
+// akapit i legenda razem, zeby zapowiedz nie zostala sama na koncu strony
+#block(breakable: false)[
+Na @rys-schemat[rysunku] zastosowano notację kurzej stopki (_crow's foot_), używaną w wielu programach
+do projektowania baz danych. Symbol na końcu linii przy danej tabeli określa, ile wierszy tej tabeli
+może odpowiadać jednemu wierszowi tabeli po drugiej stronie linii. Znaczenie symboli podano poniżej.
+Każdy symbol narysowano tak, jakby opisywana tabela bazy znajdowała się po jego prawej stronie.
 
-#krok[
-  W konsoli kliknij przycisk _Schemat bazy_, a następnie najedź kursorem myszy na tabelę `orders`.
+#table(
+  columns: (auto, 1fr),
+  align: horizon,
+  table.header[Symbol][Liczba wierszy tabeli, przy której znajduje się symbol],
+  symbol("-1!"), [dokładnie jeden (dwie kreski)],
+  symbol("-1?"), [zero albo jeden (kółko z kreską)],
+  symbol("-n?"), [zero, jeden albo wiele (rozwidlenie z kółkiem)],
+)
 ]
 
-Pod przyciskami pojawia się diagram tabel z oznaczeniem kluczy (PK, FK) i liniami powiązań
-w tej samej notacji kurzej stopki. Po najechaniu na tabelę `orders` wyróżnione zostają jej dwa
-powiązania, a pozostałe tabele przygasają (@rys-schemat-konsola[rys.]). Linia do tabeli `customers`
-ma przy niej dwie kreski, a przy tabeli `orders` rozwidlenie z kółkiem. Linia do tabeli `order_items`
-pokazuje, że jedno zamówienie ma zero, jedną albo wiele pozycji. Kolejne kliknięcie przycisku
-_Uruchom_ zastępuje diagram wynikiem zapytania.
+Linia między tabelami `customers` i `orders` ma przy tabeli `orders` rozwidlenie z kółkiem, więc jeden
+klient może mieć zero, jedno albo wiele zamówień. Przy tabeli `customers` znajdują się dwie kreski,
+więc każde zamówienie należy do dokładnie jednego klienta. Kolumna `customer_id` przechowuje numer
+jednego klienta, dlatego zamówienie wskazuje najwyżej jednego klienta. Kolumna ma też ograniczenie
+`NOT NULL`, czyli regułę, która nie dopuszcza w niej wartości `NULL`. Z tego powodu nie można
+zapisać zamówienia bez klienta. Kolumna `category_id` w tabeli `products` dopuszcza `NULL`, dlatego przy
+tabeli `categories` znajduje się kółko z kreską. Oznacza to, że produkt należy do jednej kategorii
+albo do żadnej.
 
-#zrzut("rys-schemat-konsola", "zrzuty/03_schemat.png", [Diagram _Schemat bazy_ w konsoli SQL
-z wyróżnionymi powiązaniami tabeli `orders`.])
+Powiązania tabel dzieli się na trzy typy. W powiązaniu jeden do jednego (1:1) jednemu wierszowi
+każdej z tabel odpowiada najwyżej jeden wiersz drugiej tabeli. Przykładem jest powiązanie pracownika
+z przydzieloną mu kartą dostępu. Na schemacie żaden koniec takiej linii nie ma rozwidlenia.
+W powiązaniu jeden do wielu (1:N) jednemu wierszowi pierwszej tabeli może odpowiadać wiele wierszy
+drugiej tabeli, a jednemu wierszowi drugiej tabeli najwyżej jeden wiersz pierwszej. Rozwidlenie
+znajduje się wtedy na jednym końcu linii, przy tabeli z kluczem obcym. Wszystkie linie na
+@rys-schemat[rysunku] przedstawiają powiązania jeden do wielu. W powiązaniu wiele do wielu (N:M)
+jednemu wierszowi każdej z tabel może odpowiadać wiele wierszy drugiej tabeli. Litery N i M
+oznaczają w tych zapisach dowolną liczbę wierszy.
 
-Nazwy tabel i kolumn są zapisane po angielsku, a dane po polsku.
+Zamówienia i produkty łączy powiązanie wiele do wielu, ponieważ jedno zamówienie zawiera wiele
+produktów, a jeden produkt występuje w wielu zamówieniach. Na @rys-schemat[rysunku] nie ma jednak
+takiej linii. Kolumna klucza obcego przechowuje w jednym wierszu tylko jedną wartość, dlatego wiersz
+tabeli `orders` nie może wskazać wszystkich produktów zamówienia. Takie powiązanie baza zapisuje
+w osobnej tabeli `order_items`, nazywanej tabelą łączącą (_junction table_). Ma ona dwa powiązania jeden do wielu,
+z tabelą `orders` i z tabelą `products`. Każdy wiersz tej tabeli to jedna pozycja zamówienia. Klucz
+główny tabeli `order_items` składa się z dwóch kolumn, `order_id` i `product_id`, więc ten sam
+produkt może wystąpić w danym zamówieniu tylko raz.
+
+Zapytania w tej instrukcji odczytują dane z jednej tabeli. Schemat pozwala ustalić, co opisuje jeden
+wiersz tabeli i do której tabeli prowadzi wartość klucza obcego. Na przykład liczba w kolumnie
+`product_id` tabeli `order_items` jest numerem produktu z tabeli `products`. Zapytania, które łączą
+wiersze kilku tabel, są tematem kolejnego ćwiczenia.
+
+Ten sam schemat, w innym układzie tabel, rysuje konsola SQL na podstawie aktualnej struktury bazy,
+czyli jej tabel i kluczy. Diagram pokaże więc także tabele dodane w kolejnym ćwiczeniu.
+
+#krok[
+  W konsoli kliknij przycisk _Schemat bazy_, a następnie najedź kursorem myszy na tabelę `orders`
+  na diagramie.
+]
+
+Pod przyciskami pojawia się diagram tabel z oznaczeniem kluczy (PK, FK), typami kolumn i liniami
+powiązań w tej samej notacji. Każda linia zaczyna się przy kolumnie klucza obcego i kończy przy
+kolumnie klucza głównego tabeli wskazywanej. Po najechaniu na tabelę `orders` wyróżnione zostają jej
+dwa powiązania i połączone nimi tabele, a pozostałe tabele zostają wyszarzone
+(@rys-schemat-konsola[rys.]). Linia do tabeli `order_items` pokazuje, że jedno zamówienie może mieć
+zero, jedną albo wiele pozycji. Kliknięcie przycisku _Uruchom_ zastępuje diagram wynikiem zapytania.
+
+#zrzut("rys-schemat-konsola", "zrzuty/03_schemat.png", [Diagram wyświetlany przyciskiem _Schemat
+bazy_ w konsoli SQL, z wyróżnionymi powiązaniami tabeli `orders`.])
 
 #krok[
   W panelu _Tabele_ konsoli kliknij nazwę tabeli `orders` i odczytaj typ kolumny `ordered_on`.
@@ -318,6 +347,8 @@ to `integer` (liczba całkowita), `character varying` (tekst
 o ograniczonej długości, skrótowo zapisywany `varchar`), `text` (tekst bez ograniczenia długości),
 `numeric` (dokładna liczba dziesiętna, używana dla kwot; kolumna `price` ma typ `numeric(10,2)`,
 czyli do dziesięciu cyfr, w tym dwie po przecinku) i `date` (data).
+
+#upel-test("Test 1: schemat bazy sklepu", [tej części], 495612)
 
 = Plik z rozwiązaniami <roz-oddanie>
 
@@ -364,12 +395,14 @@ Przed oddaniem pliku należy usunąć z pola wszystko poza znacznikami i rozwią
 kliknąć przycisk _Uruchom_ bez zaznaczenia. Liczba wyników powinna być równa liczbie znaczników, a żadne
 polecenie nie powinno kończyć się błędem.
 
-W konsoli SQL przycisk _Zapisz do pliku .sql_ zapisuje zawartość pola zapytania do pliku
+W konsoli SQL przycisk _Zapisz do pliku .sql_ zapisuje zawartość pola _Zapytanie_ do pliku
 `rozwiazania.sql` w katalogu pobranych plików przeglądarki (zwykle _Pobrane_), a przycisk _Wczytaj
 plik .sql_ wczytuje plik do pola. W programie pgAdmin zawartość okna _Query Tool_ zapisuje się do
 pliku przyciskiem _Save File_ albo klawiszami Ctrl+S. Przy pracy w terminalu rozwiązania zapisuje
-się w dowolnym edytorze tekstu. Plik oddaje się w kursie UPEL, w zadaniu _Zadania SQL - spotkanie 1_,
-które podaje też termin oddania. Ocena zależy od liczby poprawnie rozwiązanych zadań.
+się w dowolnym edytorze tekstu. Rozwiązania oddaje się w kursie UPEL, w zadaniu _Zadania SQL -
+spotkanie 1_, które podaje też termin oddania. Zawartość pola _Zapytanie_ można wkleić do pola
+tekstowego zadania albo przesłać plik `rozwiazania.sql`. Ocena zależy od liczby poprawnie
+rozwiązanych zadań.
 
 = Pierwsze zapytania <roz-select>
 
@@ -664,6 +697,8 @@ pierwszy `Głośnik Bluetooth | 199.00`.]
 #zadanie("13")[Wypisz różne statusy zamówień (kolumna `status`) w kolejności alfabetycznej.][4 wiersze, pierwszy
 `anulowane`.]
 
+#upel-test("Test 2: wybieranie i sortowanie wierszy", [części 3–5], 495613)
+
 = Funkcje agregujące <roz-agregacja>
 
 Funkcja agregująca oblicza jedną wartość z wielu wierszy, np. ich liczbę albo sumę. Zapytanie
@@ -854,6 +889,8 @@ agregującą (`HAVING count(*) >= 6`) zamiast odwoływać się do aliasu.
 `customer_count`), z pominięciem klientów bez miasta. Posortuj malejąco według liczby klientów, a przy
 równej liczbie alfabetycznie według miasta.][4 wiersze, pierwszy `Kraków | 6`, ostatni
 `Wrocław | 3`.]
+
+#upel-test("Test 3: agregacja i grupowanie", [części 6–7], 495614)
 
 = Zadania końcowe <roz-zadania>
 
@@ -1060,17 +1097,23 @@ ich nie otrzymuje. Nie kończą się średnikiem i nie działają w konsoli w pr
 Pytania służą do samodzielnego sprawdzenia wiadomości; odpowiedzi się nie oddaje.
 
 + Czym różni się klucz główny od klucza obcego? Które kolumny tabeli `order_items` są jednocześnie
-  częścią klucza głównego i kluczami obcymi?
+  częścią klucza głównego i kluczami obcymi? Jakiego typu powiązanie łączy zamówienia z produktami
+  i dlaczego baza zapisuje je w osobnej tabeli `order_items`?
 + Dlaczego warunek `city = NULL` nie zwraca żadnego wiersza, a zapytanie nie kończy się błędem?
 + Dlaczego w tabeli `customers` funkcja `count(*)` daje inny wynik niż `count(city)`?
 + Dlaczego warunek `category_id = 1 OR category_id = 4 AND price < 100` zwraca produkty droższe niż
   100 zł?
++ Ile zamówień może mieć jeden klient, a do ilu klientów należy jedno zamówienie? Które symbole na
+  @rys-schemat[rysunku] to pokazują i dlaczego przy tabeli `categories` znajduje się inny symbol niż
+  przy tabeli `customers`?
 + Czym różni się `WHERE` od `HAVING`? Dlaczego warunek `count(*) >= 6` nie może się znaleźć w `WHERE`?
 + Dlaczego aliasu z `SELECT` można użyć w `ORDER BY`, a w `WHERE` nie?
 + Dlaczego zapytanie z `LIMIT` bez `ORDER BY` nie daje przewidywalnego wyniku? Co jeszcze trzeba
   dodać, gdy wartości w kolumnie sortowania się powtarzają?
 
 #v(1.5em)
+#upel-test("Test 4: pytania kontrolne", [pytań kontrolnych], 495615)
+
 #ramka("DALSZA PRAKTYKA", accent, accent-light)[
   #set text(9.5pt)
   Dokumentacja PostgreSQL 18 opisuje zapytania w rozdziale

@@ -11,7 +11,7 @@ Instrukcja: [instrukcja.pdf](instrukcja.pdf)
 ## Zawartość katalogu
 
 - `instrukcja.pdf` – instrukcja do ćwiczenia,
-- `zrodla/` – źródło instrukcji w formacie Typst.
+- `zrodla/` – źródło instrukcji w formacie Typst i zrzuty ekranu.
 
 ## Środowisko
 
